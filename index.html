@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>STENCIL AI</title>
+<meta name="claude:search" content="Tattoo-Stencil-App für das iPhone: wandelt Fotos lokal in Outlines oder Schattierungen um, mit Tattoo-Stilen, Dotwork, Motivarchiv sowie PNG- und A4-PDF-Export. Dunkles Studio-Design in Schwarz und Lila, arbeitet offline.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="STENCIL AI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0c0b10">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" id="ico">
+<style>
+:root{--bg:#0c0b10;--p:#17161d;--p2:#24222d;--v:#8b5cf6;--t:#ecebf3;--m:#8c8a9b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--t);font:15px -apple-system,system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px}
+h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.22em}h1 i{font-style:normal;color:var(--v)}
+.hb button{margin-left:6px;padding:7px 12px;font-size:13px}
+#stage{flex:0 0 42%;margin:0 10px;background:#050507;border:1px solid var(--p2);border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+#wrap{position:relative;display:none}#view{width:100%;height:100%;display:block;background:#fff}
+#crop{position:absolute;display:none;border:2px solid var(--v);box-shadow:0 0 0 999px #000a;pointer-events:none}
+#hint{color:var(--m);text-align:center;padding:20px;line-height:1.5}
+nav{display:flex;background:var(--p);margin-top:10px;border-top:1px solid var(--p2)}
+nav button{flex:1;padding:11px 0;background:0;border:0;color:var(--m);font:600 12px inherit}nav button.on{color:var(--v);box-shadow:inset 0 2px var(--v)}
+.pn{display:none;flex:1;overflow:auto;padding:12px 14px;-webkit-overflow-scrolling:touch}.pn.on{display:block}
+.b{background:var(--p2);color:var(--t);border:0;border-radius:10px;padding:12px 8px;font:inherit}.b.on{background:var(--v);color:#fff}.b.big{width:100%;background:var(--v);color:#fff;font-weight:700;margin-bottom:10px}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.g2{grid-template-columns:repeat(2,1fr)}
+.r{margin:8px 0}.r label{display:flex;justify-content:space-between;color:var(--m);font-size:13px}.r input{width:100%;accent-color:var(--v)}
+.c{display:flex;align-items:center;gap:10px;margin:10px 0}.c input{width:20px;height:20px;accent-color:var(--v)}
+h3{margin:14px 0 6px;font-size:13px;color:var(--m);font-weight:600}.mu,small{color:var(--m);font-size:13px;line-height:1.5}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--p2);background:var(--p);color:var(--t);font:inherit;margin-bottom:8px}
+.it{display:flex;align-items:center;gap:10px;background:var(--p);border-radius:12px;padding:8px;margin-bottom:8px}.it img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#fff}.it div{flex:1;min-width:0}.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pv{width:100%;border-radius:6px;background:#fff;box-shadow:0 4px 18px #000}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--v);color:#fff;padding:10px 16px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90%;text-align:center}#toast.on{opacity:1}
+</style></head><body>
+<header><h1>STENCIL <i>AI</i></h1><div class="hb"><button class="b" id="cmp">Original halten</button><button class="b" onclick="A.undo()">↶ Zurück</button></div></header>
+<div id="stage"><div id="hint">Noch kein Motiv.<br>Tippe unten auf „Foto“ und wähle ein Bild aus deiner Mediathek.</div><div id="wrap"><canvas id="view"></canvas><div id="crop"></div></div></div>
+<nav id="nav"></nav>
+<div class="pn on" id="p-foto"><label class="b big" style="display:block;text-align:center;position:relative;overflow:hidden">Foto importieren<input type="file" id="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:100px"></label>
+<p class="mu">Das Foto bleibt auf deinem Gerät. Hochauflösende Bilder werden zur Bearbeitung auf 1200 px verkleinert, damit alles flüssig läuft.</p></div>
+<div class="pn" id="p-stil"><h3>Modus</h3><div class="g g2" id="gm"></div><h3>Farbe der Vorschau</h3><div class="g g2" id="gc"></div><h3>Tattoo-Stil</h3><div class="g" id="gs"></div></div>
+<div class="pn" id="p-reg"><div id="sl"></div></div>
+<div class="pn" id="p-tool"><h3>Drehen und spiegeln</h3><div class="g"><button class="b" onclick="A.rot(-1)">⟲ 90°</button><button class="b" onclick="A.rot(1)">⟳ 90°</button><button class="b" onclick="A.flip(1)">Horizontal</button><button class="b" onclick="A.flip(0)">Vertikal</button><button class="b" onclick="A.bw()">In S/W wandeln</button><button class="b" onclick="A.reset()">Regler zurücksetzen</button></div>
+<h3>Hintergrund</h3><div class="c"><input type="checkbox" id="bg" onchange="A.bg(this.checked)"><label for="bg">Hintergrund entfernen (Randfarbe)</label></div><div id="tol"></div><div class="c"><input type="checkbox" id="au" onchange="A.auto(this.checked)"><label for="au">Auto-Kontrast (empfohlen)</label></div>
+<h3>Zuschneiden (Rand in %)</h3><div id="cr"></div><button class="b big" onclick="A.crop()">Zuschnitt anwenden</button></div>
+<div class="pn" id="p-arc"><input type="text" id="nm" placeholder="Name des Motivs"><button class="b big" onclick="A.save()">Im Archiv speichern</button><div id="list"></div></div>
+<div class="pn" id="p-exp"><h3>Seite</h3><div class="g g2"><button class="b" id="op" onclick="A.or('p')">A4 Hochformat</button><button class="b" id="ol" onclick="A.or('l')">A4 Querformat</button></div><div id="xs"></div>
+<div class="c"><input type="checkbox" id="xm" checked><label for="xm">Spiegeln (Thermotransfer)</label></div><div class="c"><input type="checkbox" id="xp" checked><label for="xp">Druck in reinem Schwarz</label></div><div class="c"><input type="checkbox" id="xc" checked><label for="xc">Motiv zentrieren</label></div>
+<h3>Druckvorschau</h3><canvas id="pv"></canvas><div class="g" style="margin-top:12px"><button class="b" onclick="A.png()">PNG Ansicht</button><button class="b" onclick="A.png2()">PNG A4</button><button class="b" onclick="A.pdf()">PDF A4</button></div>
+<small>Beim Speichern öffnet sich das iOS-Teilen-Menü (In Fotos sichern, In Dateien sichern oder direkt an die App deines Druckers senden). Bluetooth-Direktdruck zum Dragonhawk ist nicht eingebaut: Safari auf iOS unterstützt kein Web-Bluetooth, und das Protokoll des Druckers ist ungeprüft. Nutze das PDF oder PNG A4 mit der Drucker-App.</small></div>
+<div id="toast"></div>
+<script>
+const $=q=>document.querySelector(q),cl=v=>v<0?0:v>1?1:v;
+const D={mode:'outline',style:'linework',color:'black',line:3,detail:60,shade:50,contrast:0,bright:0,dots:0,bg:false,tol:30,auto:true};
+let s={...D},base=null,hist=[],resD=null,raf=0,mk=null,orient='p',X={size:12,margin:1,pc:3};
+const COL={black:[0,0,0],purple:[124,58,237]};
+const STY={
+realism:{n:'Realismus',b:1,t:.08,th:.5,post:0,g:.8,fill:0,set:{mode:'shading',detail:85,shade:60,contrast:15,dots:0}},
+bng:{n:'Black and Grey',b:2,t:.1,th:.8,post:6,g:1,fill:0,set:{mode:'shading',shade:55,detail:60,dots:0}},
+fine:{n:'Fineline',b:1,t:.12,th:.4,post:0,g:1,fill:0,set:{mode:'outline',line:1,detail:75,dots:0}},
+line:{n:'Linework',b:2,t:.1,th:1,post:0,g:1,fill:0,set:{mode:'outline',line:3,detail:55,dots:0}},
+illu:{n:'Illustrative',b:2,t:.09,th:1.3,post:3,g:1,fill:.5,set:{mode:'outline',line:4,detail:60,dots:0}},
+trad:{n:'Traditional',b:4,t:.12,th:2,post:2,g:1,fill:.9,set:{mode:'outline',line:5,detail:35,dots:0}},
+neo:{n:'Neo Traditional',b:3,t:.1,th:1.5,post:4,g:1,fill:.6,set:{mode:'outline',line:4,detail:50,dots:0}},
+geo:{n:'Geometric',b:6,t:.1,th:1.5,post:3,g:1,fill:.5,set:{mode:'outline',line:4,detail:25,dots:0}},
+orn:{n:'Ornamental',b:2,t:.09,th:1,post:0,g:1,fill:0,set:{mode:'outline',line:2,detail:70,dots:45,shade:50}},
+dot:{n:'Dotwork',b:2,t:.1,th:1,post:0,g:1,fill:0,set:{mode:'shading',dots:100,detail:50,shade:55}},
+mini:{n:'Minimalistisch',b:7,t:.14,th:1,post:0,g:1,fill:0,set:{mode:'outline',line:2,detail:15,dots:0}},
+sk:{n:'Sketch Style',b:2,t:.1,th:1,post:0,g:1,fill:0,sk:1,set:{mode:'outline',line:2,detail:60,dots:0}}};
+const SL=[['line','Linienstärke',1,10],['detail','Detailgrad',0,100],['shade','Schattierung',0,100],['contrast','Kontrast',-60,100],['bright','Helligkeit',-50,50],['dots','Dotwork',0,100]];
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function mkc(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function slider(par,label,min,max,step,get,set,start,end){const d=document.createElement('div');d.className='r';d.innerHTML=`<label><span>${label}</span><b></b></label><input type="range" min="${min}" max="${max}" step="${step||1}">`;const i=d.querySelector('input'),b=d.querySelector('b');i.value=get();b.textContent=i.value;
+i.addEventListener('pointerdown',()=>start&&start());i.oninput=()=>{b.textContent=i.value;set(+i.value)};par.appendChild(d);d.sync=()=>{i.value=get();b.textContent=i.value};return d}
+const syncs=[];
+function mkUI(){
+const nav=$('#nav');[['foto','Foto'],['stil','Stil'],['reg','Regler'],['tool','Tools'],['arc','Archiv'],['exp','Export']].forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>go(k);nav.appendChild(b)});
+[['outline','OUTLINES'],['shading','SHADING']].forEach(([k,n])=>$('#gm').insertAdjacentHTML('beforeend',`<button class="b" data-m="${k}" onclick="A.mode('${k}')">${n}</button>`));
+[['black','Schwarz'],['purple','Lila']].forEach(([k,n])=>$('#gc').insertAdjacentHTML('beforeend',`<button class="b" data-c="${k}" onclick="A.color('${k}')">${n}</button>`));
+for(const k in STY)$('#gs').insertAdjacentHTML('beforeend',`<button class="b" data-s="${k}" onclick="A.style('${k}')">${STY[k].n}</button>`);
+SL.forEach(([k,n,a,b])=>syncs.push(slider($('#sl'),n,a,b,1,()=>s[k],v=>{s[k]=v;sched()},push)));
+syncs.push(slider($('#tol'),'Toleranz Hintergrund',0,100,1,()=>s.tol,v=>{s.tol=v;if(s.bg)sched()},push));
+window.cr={l:0,r:0,t:0,b:0};[['l','Links'],['r','Rechts'],['t','Oben'],['b','Unten']].forEach(([k,n])=>slider($('#cr'),n,0,45,1,()=>cr[k],v=>{cr[k]=v;crop()}));
+slider($('#xs'),'Motivbreite (cm)',2,29,.5,()=>X.size,v=>{X.size=v;pv()});
+slider($('#xs'),'Druckrand (cm)',0,3,.5,()=>X.margin,v=>{X.margin=v;pv()});
+slider($('#xs'),'Druckkontrast',1,10,1,()=>X.pc,v=>{X.pc=v;pv()});
+['xm','xp','xc'].forEach(i=>$('#'+i).onchange=pv);
+}
+function go(k){document.querySelectorAll('.pn').forEach(p=>p.classList.toggle('on',p.id=='p-'+k));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k==k));$('#crop').style.display=k=='tool'&&base?'block':'none';if(k=='exp')pv();if(k=='arc')arc();crop()}
+function ui(){syncs.forEach(d=>d.sync());document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==s.mode));document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c==s.color));document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s==s.style));$('#bg').checked=s.bg;$('#au').checked=s.auto;$('#op').classList.toggle('on',orient=='p');$('#ol').classList.toggle('on',orient=='l')}
+function push(){if(base){hist.push({c:base,s:{...s}});if(hist.length>6)hist.shift()}}
+function sched(){cancelAnimationFrame(raf);raf=requestAnimationFrame(process)}
+function blurO(a,w,h,r){const t=new Float32Array(a.length),o=new Float32Array(a.length),n=2*r+1,M=Math.min,X_=Math.max;
+for(let y=0;y<h;y++){const i0=y*w;let sum=0;for(let x=-r;x<=r;x++)sum+=a[i0+M(w-1,X_(0,x))];for(let x=0;x<w;x++){t[i0+x]=sum/n;sum+=a[i0+M(w-1,x+r+1)]-a[i0+X_(0,x-r)]}}
+for(let x=0;x<w;x++){let sum=0;for(let y=-r;y<=r;y++)sum+=t[M(h-1,X_(0,y))*w+x];for(let y=0;y<h;y++){o[y*w+x]=sum/n;sum+=t[M(h-1,y+r+1)*w+x]-t[X_(0,y-r)*w+x]}}return o}
+const blur=(a,w,h,r)=>blurO(blurO(a,w,h,r),w,h,r);
+function morph(a,w,h,k){const up=k>0;for(let it=Math.abs(k);it>0;it--){const o=new Float32Array(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,v=a[i],l=x>0?a[i-1]:v,r=x<w-1?a[i+1]:v,u=y>0?a[i-w]:v,d=y<h-1?a[i+w]:v;o[i]=up?Math.max(v,l,r,u,d):Math.min(v,l,r,u,d)}a=o}return a}
+function halftone(t,w,h,c,amt){const cw=Math.ceil(w/c),ch=Math.ceil(h/c),sum=new Float32Array(cw*ch),cnt=new Float32Array(cw*ch),o=new Float32Array(w*h);
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=(y/c|0)*cw+(x/c|0);sum[j]+=t[y*w+x];cnt[j]++}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const cx=x/c|0,cy=y/c|0,j=cy*cw+cx,m=sum[j]/cnt[j],rad=c*.62*Math.sqrt(m)*amt;o[y*w+x]=cl(rad-Math.hypot(x+.5-(cx+.5)*c,y+.5-(cy+.5)*c)+.5)}return o}
+function bgMask(d,w,h){if(mk&&mk.c===base&&mk.t===s.tol)return mk.m;let r=0,g=0,b=0,n=0;const e=(x,y)=>{const i=(y*w+x)*4;r+=d[i];g+=d[i+1];b+=d[i+2];n++};
+for(let x=0;x<w;x++){e(x,0);e(x,h-1)}for(let y=0;y<h;y++){e(0,y);e(w-1,y)}r/=n;g/=n;b/=n;
+const T=s.tol*2.5,m=new Uint8Array(w*h),st=new Int32Array(w*h);let sp=0;
+const p=i=>{if(!m[i]){const j=i*4;if(Math.hypot(d[j]-r,d[j+1]-g,d[j+2]-b)<T){m[i]=1;st[sp++]=i}}};
+for(let x=0;x<w;x++){p(x);p((h-1)*w+x)}for(let y=0;y<h;y++){p(y*w);p(y*w+w-1)}
+while(sp){const i=st[--sp],x=i%w,y=i/w|0;if(x>0)p(i-1);if(x<w-1)p(i+1);if(y>0)p(i-w);if(y<h-1)p(i+w)}
+mk={c:base,t:s.tol,m};return m}
+function process(){try{process0()}catch(e){toast('Fehler: '+e.message)}}
+function process0(){if(!base)return;const w=base.width,h=base.height,n=w*h,P=STY[s.style],V=$('#view');
+const d=base.getContext('2d').getImageData(0,0,w,h).data,g=new Float32Array(n),cf=1+s.contrast/100,bf=s.bright/100;
+let lo=0,hi=1;const L=new Float32Array(n);for(let i=0;i<n;i++)L[i]=(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2])/255;
+if(s.auto){const H=new Uint32Array(256);for(let i=0;i<n;i++)H[L[i]*255|0]++;let a=0,k=0;while(k<255&&a<n*.01)a+=H[k++];lo=k/255;a=0;k=255;while(k>0&&a<n*.01)a+=H[k--];hi=Math.max(lo+.1,k/255)}
+for(let i=0;i<n;i++)g[i]=cl(((L[i]-lo)/(hi-lo)-.5)*cf+.5+bf);
+const sc=w/1000,dt=s.detail/100,r=Math.max(1,Math.round(P.b*(1.5-dt)*sc*1.5)),bl=blur(g,w,h,r),sb=blur(g,w,h,Math.max(1,Math.round(r/2)));
+const q=P.post?P.post-1:0,tone=new Float32Array(n);
+for(let i=0;i<n;i++){let t=cl(Math.pow(1-sb[i],P.g)*s.shade/50);if(q)t=Math.round(t*q)/q;tone[i]=t}
+let ink=new Float32Array(n);
+if(s.mode=='shading')ink=tone;else{
+ if(P.sk){for(let i=0;i<n;i++)ink[i]=cl((1-g[i]/(bl[i]+.01))*(1.5+dt*2))}
+ else{const te=P.t*.4*(1.4-dt*.8),b2=blur(g,w,h,Math.round(r*1.6)+1);for(let i=0;i<n;i++)ink[i]=cl((.98*b2[i]-bl[i]-te)/(te*.6))}
+ const m=Math.max(-6,Math.min(6,Math.round((s.line-3)*P.th*sc)));if(m)ink=morph(ink,w,h,m);
+ if(P.fill)for(let i=0;i<n;i++)ink[i]=Math.max(ink[i],tone[i]*P.fill);
+}
+if(s.dots>0){const c=Math.max(3,Math.round((9-dt*5)*sc)),a=s.dots/100;
+ if(s.mode=='shading'){const hh=halftone(tone,w,h,c,1);for(let i=0;i<n;i++)ink[i]=tone[i]*(1-a)+hh[i]*a}
+ else{const t2=tone.map(v=>v*.8),hh=halftone(t2,w,h,c,a);for(let i=0;i<n;i++)ink[i]=Math.max(ink[i],hh[i])}}
+if(s.bg){const m=bgMask(d,w,h);for(let i=0;i<n;i++)if(m[i])ink[i]=0}
+const cc=COL[s.color],o=new ImageData(w,h),od=o.data;
+for(let i=0;i<n;i++){const k=ink[i],j=i*4;od[j]=255-(255-cc[0])*k;od[j+1]=255-(255-cc[1])*k;od[j+2]=255-(255-cc[2])*k;od[j+3]=255}
+if(V.width!=w||V.height!=h){V.width=w;V.height=h}V.getContext('2d').putImageData(o,0,0);resD=o;
+$('#wrap').style.display='block';$('#hint').style.display='none';fit()}
+function fit(){if(!base)return;const S=$('#stage'),V=$('#view'),k=Math.min((S.clientWidth-10)/V.width,(S.clientHeight-10)/V.height),W=$('#wrap');W.style.width=V.width*k+'px';W.style.height=V.height*k+'px'}
+addEventListener('resize',fit);
+function crop(){const e=$('#crop');if(!window.cr)return;e.style.left=cr.l+'%';e.style.right=cr.r+'%';e.style.top=cr.t+'%';e.style.bottom=cr.b+'%'}
+function setBase(c){base=c;mk=null;process()}
+function load(src,cb){const im=new Image();im.onload=()=>{const m=1200,k=Math.min(1,m/Math.max(im.width,im.height)),c=mkc(Math.round(im.width*k),Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(src.startsWith('blob:'))URL.revokeObjectURL(src);cb(c)};im.onerror=()=>toast('Bild konnte nicht geladen werden.');im.src=src}
+$('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Foto wird geladen …');try{load(URL.createObjectURL(f),c=>{hist=[];setBase(c);go('stil');toast('Foto geladen')})}catch(err){toast('Fehler: '+err.message)}};
+const cmp=$('#cmp'),showO=()=>{if(base)$('#view').getContext('2d').drawImage(base,0,0)},showR=()=>{if(resD)$('#view').getContext('2d').putImageData(resD,0,0)};
+cmp.onpointerdown=showO;['pointerup','pointerleave','pointercancel'].forEach(t=>cmp.addEventListener(t,showR));
+const A={
+mode(v){push();s.mode=v;ui();process()},color(v){s.color=v;ui();process()},
+style(v){push();s.style=v;Object.assign(s,STY[v].set);ui();process()},
+undo(){const h=hist.pop();if(!h)return toast('Nichts rückgängig zu machen.');s=Object.assign({...D},h.s);base=h.c;mk=null;ui();process()},
+reset(){push();s={...D,style:s.style,color:s.color};Object.assign(s,STY[s.style].set);ui();process()},
+bg(v){push();s.bg=v;process()},auto(v){push();s.auto=v;process()},
+rot(d){if(!base)return;push();const c=mkc(base.height,base.width),x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(d*Math.PI/2);x.drawImage(base,-base.width/2,-base.height/2);setBase(c)},
+flip(hz){if(!base)return;push();const c=mkc(base.width,base.height),x=c.getContext('2d');hz?(x.translate(c.width,0),x.scale(-1,1)):(x.translate(0,c.height),x.scale(1,-1));x.drawImage(base,0,0);setBase(c)},
+bw(){if(!base)return;push();const c=mkc(base.width,base.height),x=c.getContext('2d');x.drawImage(base,0,0);const id=x.getImageData(0,0,c.width,c.height),d=id.data;for(let i=0;i<d.length;i+=4)d[i]=d[i+1]=d[i+2]=.299*d[i]+.587*d[i+1]+.114*d[i+2];x.putImageData(id,0,0);setBase(c)},
+crop(){if(!base)return;const W=base.width,H=base.height,x=Math.round(W*cr.l/100),y=Math.round(H*cr.t/100),w=Math.round(W*(100-cr.l-cr.r)/100),h=Math.round(H*(100-cr.t-cr.b)/100);if(w<20||h<20)return toast('Ausschnitt zu klein.');if(!(cr.l+cr.r+cr.t+cr.b))return toast('Ränder mit den Reglern wählen.');push();const c=mkc(w,h);c.getContext('2d').drawImage(base,x,y,w,h,0,0,w,h);cr.l=cr.r=cr.t=cr.b=0;document.querySelectorAll('#cr input').forEach(i=>{i.value=0;i.previousElementSibling.lastChild.textContent=0});crop();setBase(c);toast('Zugeschnitten')},
+or(o){orient=o;ui();pv()},
+async save(){if(!base)return toast('Erst ein Foto importieren.');const name=$('#nm').value.trim()||'Motiv '+new Date().toLocaleString('de'),t=mkc(160,Math.round(160*base.height/base.width));t.getContext('2d').drawImage($('#view'),0,0,t.width,t.height);
+try{await tx('readwrite',st=>st.put({id:Date.now(),name,s:{...s},img:base.toDataURL('image/jpeg',.92),th:t.toDataURL('image/jpeg',.7)}));$('#nm').value='';toast('Gespeichert');arc();navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){toast('Speichern fehlgeschlagen.')}},
+png(){if(!base)return toast('Erst ein Foto importieren.');$('#view').toBlob(b=>out(b,'stencil-ai.png'))},
+png2(){if(!base)return toast('Erst ein Foto importieren.');{const c=page(300);c.toBlob(b=>{out(b,'stencil-ai-a4.png');c.width=c.height=0})}},
+pdf(){if(!base)return toast('Erst ein Foto importieren.');const c=page(200),pw=(orient=='p'?21:29.7)*28.3465,ph=(orient=='p'?29.7:21)*28.3465;c.toBlob(async b=>out(mkpdf(new Uint8Array(await b.arrayBuffer()),pw.toFixed(2),ph.toFixed(2),c.width,c.height),'stencil-ai-a4.pdf'),'image/jpeg',.92)}};
+function mkpdf(j,pw,ph,W,H){const en=new TextEncoder(),P=[],o=[];let L=0;const add=x=>{const b=typeof x=='string'?en.encode(x):x;P.push(b);L+=b.length};
+add('%PDF-1.4\n');o[1]=L;add('1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n');o[2]=L;add('2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n');
+o[3]=L;add(`3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>endobj\n`);
+o[4]=L;add(`4 0 obj<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`);add(j);add('\nendstream endobj\n');
+const cs=`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;o[5]=L;add(`5 0 obj<</Length ${cs.length}>>stream\n${cs}\nendstream endobj\n`);
+const x=L;add('xref\n0 6\n0000000000 65535 f \n');for(let i=1;i<6;i++)add(String(o[i]).padStart(10,'0')+' 00000 n \n');add(`trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(P,{type:'application/pdf'})}
+async function out(b,name){const f=new File([b],name,{type:b.type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=='AbortError')return}}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+function page(dpi){const [pw,ph]=orient=='p'?[21,29.7]:[29.7,21],m=X.margin,aw=pw-2*m,ah=ph-2*m,R=$('#view');let w=Math.min(X.size,aw),h=w*R.height/R.width;if(h>ah){h=ah;w=h*R.width/R.height}
+const ctr=$('#xc').checked,x=ctr?m+(aw-w)/2:m,y=ctr?m+(ah-h)/2:m,k=dpi/2.54,cv=mkc(Math.round(pw*k),Math.round(ph*k)),c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
+const mw=Math.max(1,Math.round(w*k)),mh=Math.max(1,Math.round(h*k)),t=mkc(mw,mh),tc=t.getContext('2d');tc.imageSmoothingQuality='high';tc.drawImage(R,0,0,mw,mh);
+const id=tc.getImageData(0,0,mw,mh),d=id.data,gc=COL[s.color][1],pure=$('#xp').checked,cc=COL[s.color];
+for(let i=0;i<d.length;i+=4){const ink=cl((255-d[i+1])/(255-gc||255)),v=cl((ink-.5)*X.pc+.5);const col=pure?[0,0,0]:cc;d[i]=255-(255-col[0])*v;d[i+1]=255-(255-col[1])*v;d[i+2]=255-(255-col[2])*v}
+tc.putImageData(id,0,0);c.save();if($('#xm').checked){c.translate(cv.width,0);c.scale(-1,1)}c.drawImage(t,x*k,y*k);c.restore();return cv}
+function pv(){const p=$('#pv');if(!base){p.width=210;p.height=297;const c=p.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,210,297);return}const c=page(36);p.width=c.width;p.height=c.height;p.getContext('2d').drawImage(c,0,0)}
+let dbp;try{dbp=new Promise((ok,no)=>{const r=indexedDB.open('stencilai',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=no})}catch(e){dbp=Promise.reject(e)}
+async function tx(mode,f){const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction('m',mode),q=f(t.objectStore('m'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+async function arc(){let L=[];try{L=await tx('readonly',st=>st.getAll())||[]}catch(e){}L.sort((a,b)=>b.id-a.id);const el=$('#list');el.innerHTML=L.length?'':'<p class="mu">Noch keine Motive gespeichert.</p>';
+L.forEach(m=>{const e=document.createElement('div');e.className='it';e.innerHTML='<img><div><b></b><small></small></div><button class="b">Öffnen</button><button class="b">✕</button>';e.querySelector('img').src=m.th;e.querySelector('b').textContent=m.name;e.querySelector('small').textContent=new Date(m.id).toLocaleDateString('de');
+const [o,x]=e.querySelectorAll('button');o.onclick=()=>load(m.img,c=>{hist=[];s=Object.assign({...D},m.s);setBase(c);ui();go('foto');toast('Motiv geöffnet')});
+x.onclick=async()=>{if(confirm('Motiv „'+m.name+'“ löschen?')){await tx('readwrite',st=>st.delete(m.id));arc()}};el.appendChild(e)})}
+mkUI();ui();go('foto');pv();navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+(()=>{const c=mkc(180,180),x=c.getContext('2d');x.fillStyle='#0c0b10';x.fillRect(0,0,180,180);x.fillStyle='#8b5cf6';x.font='900 120px -apple-system,sans-serif';x.textAlign='center';x.fillText('S',90,132);$('#ico').href=c.toDataURL('image/png')})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
